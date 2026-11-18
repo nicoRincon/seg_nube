@@ -446,6 +446,64 @@ code { color: var(--green); }
 }
 .detect .scale .now { color: var(--red); font-weight: 700; }
 
+/* Pista de los osos: la barra deja sitio a la derecha para Ricitos y los tres
+   osos (bebé, mamá, papá) avanzan hacia ella según --d (0-100). Al 100 % el
+   papá oso llega justo a su lado. */
+.detect-track {
+  --rf-w: 2.3em;              /* hueco de Ricitos */
+  --bears-w: 4.2em;           /* ancho del grupo de osos */
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 2em;
+  padding-right: var(--rf-w);
+}
+.detect-track .meter { flex: 1; }
+.detect-bears {
+  position: absolute;
+  bottom: 50%;
+  left: calc((100% - var(--rf-w) - var(--bears-w)) * var(--d, 0) / 100);
+  display: flex;
+  align-items: flex-end;
+  gap: .05em;
+  margin-bottom: -.55em;      /* las patas pisan la barra */
+  transition: left .8s ease;
+  pointer-events: none;
+}
+.detect-bear {
+  display: block;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .65));
+  transform-origin: 50% 100%;
+  animation: bear-walk 1s ease-in-out infinite;
+}
+.detect-bear--bebe { width: 1.05em; height: 1.05em; animation-delay: -.3s; }
+.detect-bear--mama { width: 1.35em; height: 1.35em; animation-delay: -.6s; }
+.detect-bear--papa { width: 1.65em; height: 1.65em; }
+.detect-ricitos {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 2.2em;
+  height: 2.2em;
+  transform: translateY(-50%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6));
+}
+.detect.is-near .detect-ricitos { animation: ricitos-fright .45s ease-in-out infinite; }
+.detect.is-near .detect-bear { animation-duration: .6s; }
+@keyframes bear-walk {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50%      { transform: translateY(-.14em) rotate(5deg); }
+}
+@keyframes ricitos-fright {
+  0%, 100% { transform: translateY(-50%) rotate(0); }
+  25%      { transform: translateY(-50%) rotate(-7deg); }
+  75%      { transform: translateY(-50%) rotate(7deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detect-bears { transition: none; }
+  .detect-bear, .detect.is-near .detect-ricitos { animation: none; }
+}
+
 /* ── table ── */
 .tbl-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
@@ -812,7 +870,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 /* ==========================================================
    MAPA DEL BOSQUE (dashboard.html)
    Ilustración como <img> + marcadores con coordenadas en %.
-   Estados: .is-pending · .is-next (recomendado) · .is-solved
+   Estados: .is-pending · .is-locked · .is-solved
    ========================================================== */
 .forest-map {
   --map-gold: #ffd27a;
@@ -852,21 +910,9 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 }
 .map-status-title span { color: var(--map-gold); }
 
-/* detect_bar (macro existente) en versión de una línea */
-.map-status-detect { flex: 1 1 260px; min-width: 0; }
-.map-status-detect .detect {
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-  margin: 0 !important;
-  padding: 0;
-  background: none;
-  border: 0;
-}
-.map-status-detect .detect .lbl { margin: 0; font-size: .62rem; white-space: nowrap; text-align: left; }
-.map-status-detect .meter { flex: 1 1 auto; min-width: 60px; height: 7px; border: 0; }
-.map-status-detect .detect .scale { margin: 0; font-size: .66rem; }
-.map-status-detect .detect .scale span:not(.now) { display: none; }
+/* detect_bar (macro existente): la misma placa de madera que en los desafíos
+   (ver «Medidor de detección» en la sección del libro); aquí solo el tamaño. */
+.map-status-detect { flex: 3 1 420px; max-width: 1000px; min-width: 0; font-size: 14px; }
 
 .map-legend {
   display: flex;
@@ -876,11 +922,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   font-size: .74rem;
 }
 .map-legend li { display: flex; align-items: center; gap: .35rem; white-space: nowrap; }
-.map-legend .dot { width: .7rem; height: .7rem; border-radius: 50%; border: 2px solid; }
-.dot-pending { border-color: var(--map-pending); }
 .map-legend-ico { width: 16px; height: 16px; flex: none; }
-.dot-next    { border-color: var(--map-gold); box-shadow: 0 0 8px var(--map-gold); }
-.dot-solved  { border-color: var(--map-solved); background: rgba(141, 255, 200, .35); }
 
 /* ── Escenario ──
    El mapa ocupa todo el ancho disponible y solo se limita para caber
@@ -1060,14 +1102,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .map-spot.is-locked:hover,
 .map-spot.is-locked:focus-visible { opacity: .6; }
 
-/* Recomendado: borde dorado con brillo que "respira" */
-.map-spot.is-next { --spot-color: var(--map-gold); animation: map-breathe 2.8s ease-in-out infinite; }
-.map-spot.is-next[aria-expanded="true"] { animation: none; }
-@keyframes map-breathe {
-  0%, 100% { box-shadow: 0 6px 14px rgba(0, 0, 0, .5), 0 0 8px rgba(255, 210, 122, .35); }
-  50%      { box-shadow: 0 6px 14px rgba(0, 0, 0, .5), 0 0 22px rgba(255, 210, 122, .85); }
-}
-
 /* Superado: solo la insignia verde */
 .map-spot.is-solved {
   position: relative;
@@ -1208,7 +1242,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .map-card-pts { color: var(--map-gold); }
 .map-card-state { font-size: .8rem; font-weight: 700; margin-bottom: .75rem; color: var(--map-pending); }
 .map-card[data-state="solved"] .map-card-state { color: var(--map-solved); }
-.map-card[data-state="next"] .map-card-state   { color: var(--map-gold); }
 .map-card .map-card-go {
   display: block;
   width: 100%;
@@ -1390,7 +1423,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .phase-sign { flex-basis: 175px; }
   .phase-sign-txt strong { font-size: .95rem; }
   .map-status { margin-inline: .75rem; padding: .6rem .9rem; gap: .45rem 1rem; }
-  .map-status-detect .detect .lbl { display: none; }
+  .map-status-detect { flex-basis: 100%; max-width: none; }
   .map-frame { padding: .4rem .5rem; }
   .map-viewport { border-radius: 14px; }
   .map-card {
@@ -1409,7 +1442,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .map-spot.is-next,
   .map-card { animation: none; }
   .map-spot-pin, .map-spot-label { transition: none; }
 }
@@ -1826,8 +1858,9 @@ body:has(.storybook) footer { margin-top: 1rem; color: #e8d6b0; background: rgba
   outline-offset: 2px;
 }
 
-/* Medidor de detección: placa de madera compacta */
-.sbn-zone--detect .detect {
+/* Medidor de detección: placa de madera compacta.
+   Un solo componente para los desafíos (.sbn-zone--detect) y el mapa (.map-status-detect). */
+:is(.sbn-zone--detect, .map-status-detect) .detect {
   position: relative;
   margin: 0 !important;
   padding: .45em 1em .4em 3.2em;
@@ -1836,7 +1869,7 @@ body:has(.storybook) footer { margin-top: 1rem; color: #e8d6b0; background: rgba
   border-radius: 10px;
   box-shadow: inset 0 0 0 1.5px rgba(255, 210, 122, .35), 0 8px 16px rgba(0, 0, 0, .5);
 }
-.sbn-zone--detect .detect::before {
+:is(.sbn-zone--detect, .map-status-detect) .detect::before {
   content: "";
   position: absolute;
   left: .8em;
@@ -1846,11 +1879,11 @@ body:has(.storybook) footer { margin-top: 1rem; color: #e8d6b0; background: rgba
   transform: translateY(-50%) rotate(-12deg);
   background: url("../img/icons/paw.svg") center / contain no-repeat;
 }
-.sbn-zone--detect .detect .lbl { margin-bottom: .25em; font-size: .68em; text-align: left; color: var(--gl-gold); }
-.sbn-zone--detect .meter { height: .7em; background: #1c0f06; border: 1px solid rgba(255, 210, 122, .5); }
-.sbn-zone--detect .meter > i { background: linear-gradient(90deg, #6fdc6a, #ffd34d 45%, #ff8a3c 70%, #e5322b); }
-.sbn-zone--detect .detect .scale { margin-top: .2em; font-size: .68em; color: #f0dfba; }
-.sbn-zone--detect .detect .scale .now { color: #ffcf8a; }
+:is(.sbn-zone--detect, .map-status-detect) .detect .lbl { margin-bottom: .25em; font-size: .68em; text-align: left; color: var(--gl-gold); }
+:is(.sbn-zone--detect, .map-status-detect) .meter { height: .7em; background: #1c0f06; border: 1px solid rgba(255, 210, 122, .5); }
+:is(.sbn-zone--detect, .map-status-detect) .meter > i { background: linear-gradient(90deg, #6fdc6a, #ffd34d 45%, #ff8a3c 70%, #e5322b); }
+:is(.sbn-zone--detect, .map-status-detect) .detect .scale { margin-top: .2em; font-size: .68em; color: #f0dfba; }
+:is(.sbn-zone--detect, .map-status-detect) .detect .scale .now { color: #ffcf8a; }
 
 /* Narración y misión (página izquierda) */
 .sbn-tale {
@@ -2623,6 +2656,7 @@ body:has(.lose-scene) footer { margin-top: 1rem; color: #e8d6b0; background: rgb
   color: var(--ls-red);
   text-shadow: 0 1px 0 rgba(255, 240, 210, .8);
 }
+.lose-lead { font-size: .84em; font-weight: 600; line-height: 1.2; color: var(--ls-ink); }
 .lose-cause { font-size: .9em; font-weight: 700; color: var(--ls-ink); }
 .lose-alert {
   display: inline-block;
@@ -2660,7 +2694,8 @@ body:has(.lose-scene) footer { margin-top: 1rem; color: #e8d6b0; background: rgb
   color: #fff3d6;
   text-shadow: 0 2px 0 #2e1a0b, 0 0 8px rgba(0, 0, 0, .5);
 }
-.lose-list-head span {
+.lose-list-head span,
+.ld-list-head span {
   padding: 0 .55em;
   font-size: .8em;
   color: #2c1808;
@@ -2774,6 +2809,146 @@ body:has(.lose-scene) footer { margin-top: 1rem; color: #e8d6b0; background: rgb
   .lose-list ul { grid-template-columns: 1fr; }
   .lose-actions { margin-top: 1rem; }
   .lose-reset { width: 100%; padding: .8em 1em; }
+}
+
+
+/* ==========================================================
+   DERROTA - DETECCIÓN (lose.html, solo si la detección llegó al
+   100 % con tiempo restante; la derrota por tiempo usa la escena de arriba)
+   Fondo: static/img/derrota_deteccion.png (1671×941, ≈1.776:1).
+   Zona útil del pergamino vacío (x / y en %): 53.5–93.5 / 15.5–85
+   (por debajo del medallón de la huella). Reutiliza .lose-stage,
+   .lose-art, .lose-stats, .lose-list y .lose-reset de la escena anterior.
+   ========================================================== */
+body:has(.lose-scene--detect)::before { background-image: url("../img/derrota_deteccion.png"); }
+
+.lose-scene--detect {
+  --ld-red: #a3241b;
+  --ld-red-deep: #6e140f;
+}
+.lose-scene--detect .lose-stage {
+  aspect-ratio: 1671 / 941;
+  width: min(100%, max(960px, calc((100vh - var(--ls-hud) - 1rem) * 1.776)));
+  width: min(100%, max(960px, calc((100svh - var(--ls-hud) - 1rem) * 1.776)));
+}
+
+.ld-parchment {
+  position: absolute;
+  left: 53.5%;
+  top: 15.5%;
+  width: 40%;
+  height: 69.5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  font-size: clamp(12px, 1.15cqi, 20px);
+  color: var(--ls-ink);
+  text-align: center;
+}
+
+/* 1 · Urgencia */
+.ld-urgent {
+  font-family: var(--font-display);
+  font-size: 2.7em;
+  font-weight: 700;
+  line-height: 1.02;
+  color: var(--ld-red);
+  text-shadow: 0 2px 0 rgba(255, 240, 210, .9), 0 3px 8px rgba(110, 20, 15, .25);
+}
+/* 2 · Aviso */
+.ld-warn {
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+  font-size: 1.2em;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ls-ink);
+}
+/* 3 · Llamado de atención: sello rojo que late */
+.ld-hurry {
+  margin: .2em 0 .3em;
+  padding: .12em .85em;
+  font-family: var(--font-display);
+  font-size: 1.9em;
+  font-weight: 700;
+  letter-spacing: .08em;
+  line-height: 1.15;
+  color: #fff3e0;
+  background: linear-gradient(180deg, #c8372b, #8e1d16);
+  border: 2px solid #5a120d;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #4a0f0a, 0 6px 14px rgba(0, 0, 0, .3);
+  transform: rotate(-2deg);
+  animation: ld-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ld-pulse {
+  0%, 100% { transform: rotate(-2deg) scale(1); }
+  50%      { transform: rotate(-2deg) scale(1.06); }
+}
+
+/* Estadísticas, huellas y reinicio (mismos componentes que la otra derrota) */
+.ld-details {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: .3em;
+  width: 100%;
+  min-height: 0;
+  margin-top: .3em;
+  padding-top: .6em;
+  border-top: 2px dashed rgba(106, 72, 36, .35);
+}
+.ld-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  margin: .25em 0 0;
+  font-family: var(--font-display);
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--ls-ink);
+}
+.lose-scene--detect .ld-list {
+  position: static;
+  flex: 0 1 auto;
+  width: auto;
+  height: auto;
+  min-height: 2em;
+  padding: .1em .4em;
+  font-size: .85em;
+  text-align: left;
+}
+.lose-scene--detect .lose-empty { height: auto; padding: .3em 0; }
+.ld-actions { padding-top: .6em; font-size: .95em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-hurry { animation: none; }
+}
+
+/* ── Móvil y tablet: ilustración entera como cabecera y pergamino debajo ── */
+@media (max-width: 900px) {
+  .lose-scene--detect .lose-art { aspect-ratio: 1671 / 941; }
+  .ld-parchment {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-top: .8rem;
+    padding: 1.1rem 1rem 1.2rem;
+    font-size: 15px;
+    background:
+      linear-gradient(rgba(255, 246, 222, .3), rgba(255, 246, 222, .3)),
+      url("../img/derrota_deteccion.png") 72% 64% / 500% auto no-repeat,
+      #f3e3bf;
+    border: 2px solid #6b4019;
+    border-radius: 10px;
+  }
+  .ld-urgent { font-size: 2.1em; }
+  .ld-hurry { font-size: 1.6em; }
+  .lose-scene--detect .ld-list { padding: 0; background: none; border: 0; }
+  .ld-actions { width: 100%; margin-top: .4rem; }
 }
 
 

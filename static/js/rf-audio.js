@@ -11,7 +11,9 @@
      login      → cuento_de_hadas.mp3 en bucle (registro e inicio de sesión)
      forest     → bosque_medio_12s.mp3 en bucle (mapa y diario)
      challenge  → sin música; tic-tac del temporizador
-     lose       → nada (la secuencia de derrota la lanza el temporizador)
+     lose       → game_over_triste.mp3 una sola vez por derrota (si llega por
+                  redirección, p. ej. detección al 100 %); en la derrota por
+                  tiempo ya suena dentro de showLose y no se repite
 
    Los efectos de la tarjeta de recompensa (magic_suave y hadas_medio) los
    reproduce reward-card.js con su propia línea de tiempo.
@@ -337,6 +339,22 @@
     }
   }
 
+  // Sonido triste de la derrota: una sola vez por partida perdida. La marca se
+  // borra al cargar cualquier otra escena (p. ej. tras reiniciar), así que una
+  // recarga de /lose no lo repite, pero una nueva derrota sí suena.
+  var SAD_KEY = 'rf-sad-done';
+  function loseSad() {
+    if (scene !== 'lose') { store(SAD_KEY, null); return; }
+    over = true;
+    if (store(SAD_KEY) || !enabled()) return;
+    play('sad', {
+      // Si el navegador exige un gesto, se espera unos segundos; pasado ese
+      // momento ya no suena (nunca fuera de tiempo).
+      deadline: Date.now() + 8000,
+      onStart: function () { store(SAD_KEY, '1'); }
+    });
+  }
+
   // ── Derrota por tiempo: rugido → pantalla de derrota + sonido triste ──
   function defeat(loseUrl) {
     if (over) return;
@@ -371,7 +389,7 @@
     var sad = function () {
       if (played) return;
       played = true;
-      if (enabled()) play('sad', { noWait: true });
+      if (enabled()) { store(SAD_KEY, '1'); play('sad', { noWait: true }); }
     };
     if (!window.fetch || !window.DOMParser) { window.location = loseUrl; return; }
     fetch(loseUrl, { credentials: 'same-origin', cache: 'no-store' })
@@ -536,8 +554,10 @@
     if (document.querySelector('form[data-gd-enter]')) { preload('forest'); preload('fairy'); }
   }
 
+  if (scene === 'lose') preload('sad');
   if (scene === 'forest') resumeFx();               // efecto de entrada que venía sonando
   startAmbient();
+  loseSad();
   var vEl = document.querySelector('[data-rf-victory]');
   if (vEl) victory(vEl.getAttribute('data-rf-victory'));
 })();

@@ -157,6 +157,12 @@
   var loseUrl = "{{ url_for('lose') }}";
   var onLose = {{ 'true' if request.endpoint == 'lose' else 'false' }};
   var audio = window.RFAudio;
+  // El tiempo lo lleva el servidor (session['game_start']); aquí solo se
+  // muestra. Se cuenta contra una hora límite y no restando 1 por segundo:
+  // así el reloj no se congela al volver con «atrás/adelante» (la página se
+  // restaura tal como se dejó) ni se atrasa con la pestaña en segundo plano.
+  var deadline = Date.now() + remaining * 1000;
+  var ended = false;
 
   // Tiempo agotado: el tic-tac se detiene y suena el rugido antes de la
   // derrota (rf-audio.js). Sin sonido, la derrota es inmediata, como siempre.
@@ -177,26 +183,64 @@
   }
   paint();
 
+  function stopClock() { ended = true; clearInterval(tick); clearInterval(sync); }
+
   var tick = setInterval(function () {
-    remaining = Math.max(0, remaining - 1);
+    if (ended) return;
+    remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     paint();
-    if (remaining === 0) { clearInterval(tick); clearInterval(sync); timeUp(); }
+    if (remaining === 0) { stopClock(); timeUp(); }
   }, 1000);
 
-  // resync with server every 20s (covers hint penalties, other tabs)
-  var sync = setInterval(function () {
+  // Medidor de detección (macro detect_bar): barra, osos y escala en vivo
+  function paintDetect(v) {
+    if (typeof v !== 'number') return;
+    var els = document.querySelectorAll('.detect[data-detect]');
+    for (var i = 0; i < els.length; i++) {
+      var box = els[i];
+      box.style.setProperty('--d', v);
+      box.classList.toggle('is-near', v >= 80);
+      var bar = box.querySelector('.meter > i');
+      if (bar) bar.style.width = v + '%';
+      var m = box.querySelector('.meter');
+      if (m) { m.setAttribute('aria-valuenow', v); m.setAttribute('aria-valuetext', v + ' %'); }
+      var s = box.querySelectorAll('.scale span');
+      if (s.length === 3) {
+        s[0].className = v < 40 ? 'now' : '';
+        s[1].className = v >= 40 && v < 80 ? 'now' : '';
+        s[2].className = v >= 80 ? 'now' : '';
+      }
+    }
+  }
+
+  // Resincroniza con el servidor (penalizaciones por pistas, otras pestañas)
+  function resync() {
+    if (ended) return;
     fetch("{{ url_for('state_json') }}", { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (onLose) return;
-        remaining = d.remaining; paint();
+        if (onLose || ended) return;
+        remaining = d.remaining;
+        deadline = Date.now() + remaining * 1000;
+        paint();
         if (scoreEl) scoreEl.textContent = d.score;
+        paintDetect(d.detection);
         if (d.over) {
-          clearInterval(tick); clearInterval(sync);
+          stopClock();
           if (d.remaining <= 0) timeUp(); else window.location = loseUrl;   // detección: sin cambios
         }
       }).catch(function () {});
-  }, 20000);
+  }
+  var sync = setInterval(resync, 20000);
+
+  // Página restaurada con «atrás/adelante»: el contenido es el de entonces,
+  // así que se pide al servidor el tiempo real en vez de esperar 20 s.
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted || ended) return;
+    remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    paint();
+    resync();
+  });
 })();
 </script>
 <script>

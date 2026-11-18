@@ -126,9 +126,19 @@
 
 
 {% macro detect_bar(detection) %}
-  <div class="detect" style="margin-bottom:1.2rem;">
-    <div class="lbl">Nivel de detección de los osos</div>
-    <div class="meter"><i style="width: {{ detection }}%;"></i></div>
+  {#- Los tres osos avanzan sobre la barra según la detección (--d, 0-100) hacia
+      Ricitos, que espera al final. base.html los actualiza al resincronizar. -#}
+  <div class="detect {{ 'is-near' if detection >= 80 }}" data-detect style="margin-bottom:1.2rem; --d: {{ detection }};">
+    <div class="lbl" id="detect-lbl">Nivel de detección de los osos</div>
+    <div class="detect-track">
+      <div class="meter" role="meter" aria-labelledby="detect-lbl" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ detection }}" aria-valuetext="{{ detection }} %"><i style="width: {{ detection }}%;"></i></div>
+      <span class="detect-bears" aria-hidden="true">
+        <img class="detect-bear detect-bear--bebe" src="{{ url_for('static', filename='img/icons/bear.svg') }}" alt="">
+        <img class="detect-bear detect-bear--mama" src="{{ url_for('static', filename='img/icons/bear.svg') }}" alt="">
+        <img class="detect-bear detect-bear--papa" src="{{ url_for('static', filename='img/icons/bear.svg') }}" alt="">
+      </span>
+      <img class="detect-ricitos" src="{{ url_for('static', filename='img/icons/ricitos.svg') }}" alt="" aria-hidden="true">
+    </div>
     <div class="scale">
       <span class="{{ 'now' if detection < 40 }}">Tranquilo</span>
       <span class="{{ 'now' if 40 <= detection < 80 }}">Cerca</span>

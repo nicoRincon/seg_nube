@@ -1,15 +1,76 @@
 {% extends 'base.html' %}
-{% block title %}¡Los osos están cerca! — RicitosFlow{% endblock %}
+{#- Tipo de derrota: la detección también llega al 100 % cuando se agota el
+    tiempo, así que el tiempo tiene prioridad (misma regla que antes). -#}
+{% block title %}{% if g_remaining > 0 and g_detection >= 100 %}¡Los osos están cerca!{% else %}Perdiste{% endif %} — RicitosFlow{% endblock %}
 
 {% block content %}
+{% set lose_by_time = g_remaining <= 0 %}
+{% set lose_by_detect = g_detection >= 100 %}
+
+{# Piezas comunes a las dos pantallas de derrota #}
+{% macro stats() %}
+  <dl class="lose-stats">
+    <div><dt>Jugador</dt><dd>{{ g_username }}</dd></div>
+    <div><dt>Puntos</dt><dd>{{ g_score }} / {{ g_total_pts }}</dd></div>
+    <div><dt>Huellas</dt><dd>{{ g_solved_n }} / {{ g_total_ch }}</dd></div>
+    <div><dt>Tiempo restante</dt><dd>{{ '%02d:%02d'|format(g_remaining // 60, g_remaining % 60) }}</dd></div>
+    <div><dt>Detección</dt><dd>{{ g_detection }} %</dd></div>
+  </dl>
+{% endmacro %}
+{% macro found_list() %}
+  {% if g_solved %}
+    <ul>
+      {% for ch in CHALLENGES if ch.id in g_solved %}
+        <li><span class="lose-check" aria-hidden="true">✓</span> {{ ch.name }} <small>{{ ch.category }}</small></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="lose-empty">Ninguna. Los osos volvieron demasiado pronto.</p>
+  {% endif %}
+{% endmacro %}
+{% macro reset_button() %}
+  <a href="{{ url_for('reset') }}" class="lose-reset">Reiniciar escenario</a>
+{% endmacro %}
+
+{% if lose_by_detect and not lose_by_time %}
 {#
-  Escena: static/img/game_over_osos.png (1686×933) como fondo fijo.
+  Derrota por detección: static/img/derrota_deteccion.png (1671×941).
+  Los textos se superponen en el pergamino vacío de la derecha (ver la
+  sección DERROTA - DETECCIÓN de style.css). En móvil, la ilustración queda
+  como cabecera y el pergamino se apila debajo.
+  Conserva la clase .lose-scene: rf-audio.js la usa para reconocer la pantalla.
+#}
+<section class="lose-scene lose-scene--detect" aria-labelledby="lose-title">
+  <div class="lose-stage">
+    <div class="lose-art">
+      <img class="lose-bg" src="{{ url_for('static', filename='img/derrota_deteccion.png') }}"
+           alt="Ricitos de Oro, asustada junto a la mesa, mira hacia la puerta entreabierta: detrás asoman las sombras de los tres osos bajo la luna."
+           width="1671" height="941">
+    </div>
+
+    <div class="ld-parchment">
+      <h1 class="ld-urgent" id="lose-title">¡Los osos están cerca!</h1>
+      <p class="ld-warn">Estás a punto de que te descubran…</p>
+      <p class="ld-hurry">¡DATE PRISA!</p>
+
+      <div class="ld-details">
+        {{ stats() }}
+        <h2 class="ld-list-head">Huellas encontradas <span>{{ g_solved_n }} / {{ g_total_ch }}</span></h2>
+        <div class="lose-list ld-list" tabindex="0" aria-label="Huellas encontradas">{{ found_list() }}</div>
+      </div>
+
+      <div class="ld-actions">{{ reset_button() }}</div>
+    </div>
+  </div>
+</section>
+
+{% else %}
+{#
+  Derrota por tiempo: static/img/game_over_osos.png (1686×933) como fondo fijo.
   Los paneles reales se colocan en % sobre las tablas de madera y pergamino
   de la derecha (ver la sección DERROTA - OSOS de style.css). En móvil, la
   imagen queda como cabecera y los paneles se apilan debajo.
 #}
-{% set lose_by_time = g_remaining <= 0 %}
-{% set lose_by_detect = g_detection >= 100 %}
 <section class="lose-scene" aria-labelledby="lose-title">
   <div class="lose-stage">
     <div class="lose-art">
@@ -20,43 +81,26 @@
 
     {# Pergamino superior: resumen de la partida #}
     <div class="lose-summary">
-      <h1 class="lose-title" id="lose-title">¡Los tres osos están cerca!</h1>
+      <h1 class="lose-title" id="lose-title">PERDISTE</h1>
+      <p class="lose-lead">Los osos te encontraron husmeando en su casa. ¡Tu intrusión ha sido descubierta!</p>
       <p class="lose-cause">
-        {# La detección también llega al 100 % cuando se agota el tiempo: el tiempo tiene prioridad #}
         {% if lose_by_time %}Se acabó el tiempo.
         {% elif lose_by_detect %}Los osos te descubrieron.
         {% else %}Se acabó el tiempo o los osos te descubrieron.{% endif %}
         <span class="lose-alert">Nivel de alerta: <b>crítico</b></span>
       </p>
-      <dl class="lose-stats">
-        <div><dt>Jugador</dt><dd>{{ g_username }}</dd></div>
-        <div><dt>Puntos</dt><dd>{{ g_score }} / {{ g_total_pts }}</dd></div>
-        <div><dt>Huellas</dt><dd>{{ g_solved_n }} / {{ g_total_ch }}</dd></div>
-        <div><dt>Tiempo restante</dt><dd>{{ '%02d:%02d'|format(g_remaining // 60, g_remaining % 60) }}</dd></div>
-        <div><dt>Detección</dt><dd>{{ g_detection }} %</dd></div>
-      </dl>
+      {{ stats() }}
     </div>
 
     {# Tabla central: cabecera de la lista #}
     <h2 class="lose-list-head">Huellas encontradas <span>{{ g_solved_n }} / {{ g_total_ch }}</span></h2>
 
     {# Pergamino inferior: lista dinámica de huellas encontradas #}
-    <div class="lose-list" tabindex="0" aria-label="Huellas encontradas">
-      {% if g_solved %}
-        <ul>
-          {% for ch in CHALLENGES if ch.id in g_solved %}
-            <li><span class="lose-check" aria-hidden="true">✓</span> {{ ch.name }} <small>{{ ch.category }}</small></li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="lose-empty">Ninguna. Los osos volvieron demasiado pronto.</p>
-      {% endif %}
-    </div>
+    <div class="lose-list" tabindex="0" aria-label="Huellas encontradas">{{ found_list() }}</div>
 
     {# Tablón inferior: reiniciar #}
-    <div class="lose-actions">
-      <a href="{{ url_for('reset') }}" class="lose-reset">Reiniciar escenario</a>
-    </div>
+    <div class="lose-actions">{{ reset_button() }}</div>
   </div>
 </section>
+{% endif %}
 {% endblock %}

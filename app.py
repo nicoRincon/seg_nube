@@ -604,6 +604,16 @@ def play_required(f):
         return f(*args, **kwargs)
     return decorated
 
+@app.after_request
+def no_store_game_pages(resp):
+    """Las páginas del juego llevan el tiempo restante incrustado (HUD).
+    Sin esto, «atrás/adelante» del navegador las muestra desde su caché con el
+    tiempo de entonces, como si se hubiera recuperado. Solo HTML con partida
+    en curso; estáticos, audio e imágenes siguen cacheándose."""
+    if resp.mimetype == 'text/html' and game_started() and 'Cache-Control' not in resp.headers:
+        resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
 def hint_key(cid, n):
     return f'{cid}:{n}'
 
